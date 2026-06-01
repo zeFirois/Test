@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbox Triage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .slide-in { animation: slideIn 0.3s ease-out forwards; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar for raw object view */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1f2937; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+    <div class="max-w-6xl mx-auto p-6 mt-8">
+        <!-- Header -->
+        <header class="mb-8 border-b border-slate-200 pb-4">
+            <div class="flex items-center">
+                <i class="fa-solid fa-layer-group text-blue-600 text-3xl mr-3"></i>
+                <div>
+                    <h1 class="text-3xl font-bold text-slate-900">Inbox Triage</h1>
+                    <p class="text-slate-500 mt-1">Превращаем переписку в рабочие объекты</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Input (Хаос переписки) -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold text-slate-800 flex items-center">
+                        <i class="fa-regular fa-comment-dots mr-2 text-slate-400"></i> Сырое сообщение
+                    </h2>
+                    <span class="text-xs bg-slate-100 text-slate-500 px-2 py-1 rounded font-medium border border-slate-200">ШАГ 1</span>
+                </div>
+                
+                <!-- Quick Test Buttons -->
+                <div class="mb-4">
+                    <div class="flex flex-wrap gap-2 mb-2">
+                        <button onclick="loadSample(1)" class="text-[11px] bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 py-1 px-2 rounded border border-slate-200 transition-colors">1. Баг (Сегодня)</button>
+                        <button onclick="loadSample(2)" class="text-[11px] bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 py-1 px-2 rounded border border-slate-200 transition-colors">2. Фича (15 мая)</button>
+                        <button onclick="loadSample(6)" class="text-[11px] bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 py-1 px-2 rounded border border-slate-200 transition-colors">6. Риск (К пятнице)</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="loadCustom('Нужно подготовить отчет по продажам к следующей пятнице, иначе сорвется встреча с инвесторами.')" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 py-1 px-2 rounded border border-amber-200 transition-colors">Edge: К след. пятнице</button>
+                        <button onclick="loadCustom('Обновим лицензии через месяц, сейчас не горит.')" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 py-1 px-2 rounded border border-amber-200 transition-colors">Edge: Через месяц</button>
+                        <button onclick="loadCustom('Клиент пишет, что есть ошибка с отчетами, но это не срочно. Можно посмотреть на следующей неделе.')" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-1 px-2 rounded border border-emerald-200 transition-colors">Edge: Не срочно</button>
+                    </div>
+                </div>
+
+                <div class="flex-grow mb-4 relative">
+                    <textarea id="rawMessage" class="w-full h-full min-h-[160px] p-4 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-none text-slate-700" placeholder="Скопируйте сюда сообщение из Telegram/Slack..."></textarea>
+                </div>
+
+                <button onclick="analyzeMessage()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition shadow-sm flex items-center justify-center">
+                    Конвертировать в задачу <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+
+            <!-- Right Column: Output (Рабочий объект) -->
+            <div class="lg:col-span-7 bg-slate-100 p-6 rounded-xl border border-slate-200 flex flex-col relative min-h-[400px]" id="outputContainer">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold text-slate-800 flex items-center">
+                        <i class="fa-solid fa-cube mr-2 text-slate-400"></i> Рабочий объект
+                    </h2>
+                    <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded font-medium border border-emerald-200">ШАГ 2</span>
+                </div>
+
+                <!-- Initial State -->
+                <div id="initialState" class="flex-grow flex flex-col items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-wand-magic-sparkles text-4xl mb-3 opacity-30"></i>
+                    <p class="text-center text-sm">Вставьте текст слева и нажмите конвертировать,<br>чтобы создать структурированный объект</p>
+                </div>
+
+                <!-- Result Area (Hidden initially) -->
+                <div id="resultArea" class="hidden flex-grow flex flex-col gap-4">
+                    
+                    <!-- View Tabs -->
+                    <div class="flex border-b border-slate-300">
+                        <button onclick="switchView('card')" id="btnViewCard" class="px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600">Вид Карточки (UI)</button>
+                        <button onclick="switchView('json')" id="btnViewJson" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700">Сырые данные (JSON)</button>
+                    </div>
+
+                    <!-- 1. Card View -->
+                    <div id="viewCard" class="bg-white rounded-lg shadow-sm border-l-4 slide-in overflow-hidden flex-grow flex flex-col">
+                        <div class="p-5 border-b border-slate-100 flex justify-between items-start bg-slate-50/50">
+                            <div>
+                                <div class="flex gap-2 mb-2" id="ticketTags"></div>
+                                <h3 class="text-xl font-semibold text-slate-900 leading-tight" id="ticketTitle">Название задачи</h3>
+                            </div>
+                            <div id="priorityBadge" class="px-3 py-1 rounded font-bold text-xs uppercase tracking-wide shrink-0 ml-4 shadow-sm">
+                                PRIORITY
+                            </div>
+                        </div>
+                        
+                        <div class="p-5 space-y-5 flex-grow">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-slate-50 p-3 rounded border border-slate-100">
+                                    <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold mb-1">Вычисленный Дедлайн</p>
+                                    <p class="font-medium text-slate-900 flex items-center mb-1 text-sm">
+                                        <i class="fa-regular fa-calendar text-blue-500 mr-2"></i>
+                                        <span id="ticketDeadline">Не задан</span>
+                                    </p>
+                                    <p class="text-xs text-slate-400 border-t border-slate-200 pt-1 mt-1" id="deadlineReason"></p>
+                                </div>
+                                <div class="bg-slate-50 p-3 rounded border border-slate-100">
+                                    <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold mb-1">Фактор Риска (Триаж)</p>
+                                    <p class="text-sm text-slate-700 leading-tight" id="priorityReason"></p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold mb-2">Исходный контекст (Разобранный)</p>
+                                <div class="bg-yellow-50/50 p-3 rounded text-sm text-slate-700 italic border-l-2 border-yellow-300 font-serif leading-relaxed" id="ticketContext">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Bar (Proof of working object) -->
+                        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-between items-center">
+                            <span class="text-xs text-slate-500 flex items-center">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse"></span> Объект готов к работе
+                            </span>
+                            <div class="flex gap-2">
+                                <button class="text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 shadow-sm px-3 py-1.5 rounded transition">
+                                    <i class="fa-solid fa-copy mr-1"></i> Скопировать
+                                </button>
+                                <button class="text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 shadow-sm px-3 py-1.5 rounded transition" onclick="alert('Демо: Данные успешно отправлены в Jira/Трекер!')">
+                                    <i class="fa-brands fa-jira mr-1"></i> Создать тикет
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. JSON View (Hidden by default) -->
+                    <div id="viewJson" class="hidden bg-slate-900 rounded-lg shadow-sm border border-slate-800 p-4 slide-in flex-grow overflow-auto custom-scrollbar">
+                        <p class="text-slate-400 text-xs mb-2 flex justify-between items-center">
+                            <span>// Структурированный JSON-объект, готовый для API трекера</span>
+                            <i class="fa-solid fa-code text-slate-600"></i>
+                        </p>
+                        <pre id="jsonOutput" class="text-emerald-400 text-sm font-mono whitespace-pre-wrap"></pre>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Датасет
+        const samples = {
+            1: "После оплаты у части клиентов не уходит письмо с чеком. Саппорт уже второй день отвечает руками. Хорошо бы починить сегодня, а то начнутся жалобы.",
+            2: "Нужен блок с кейсами на лендинге перед вебинаром 15 мая. Контент маркетинг почти собрал, нужен кто-то, кто это доведет до релиза.",
+            6: "Клиент Acme попросил CSV-экспорт по филиалам к пятнице, иначе говорит, что будет сложно продлить пилот."
+        };
+
+        let currentResultObj = null;
+
+        function loadSample(id) {
+            document.getElementById('rawMessage').value = samples[id];
+            analyzeMessage();
+        }
+
+        function loadCustom(text) {
+            document.getElementById('rawMessage').value = text;
+            analyzeMessage();
+        }
+
+        function switchView(view) {
+            const vCard = document.getElementById('viewCard');
+            const vJson = document.getElementById('viewJson');
+            const bCard = document.getElementById('btnViewCard');
+            const bJson = document.getElementById('btnViewJson');
+
+            if (view === 'card') {
+                vCard.style.display = 'flex';
+                vJson.style.display = 'none';
+                bCard.className = "px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600";
+                bJson.className = "px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+            } else {
+                vCard.style.display = 'none';
+                vJson.style.display = 'block';
+                bCard.className = "px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+                bJson.className = "px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600";
+                
+                // Рендерим JSON если есть объект
+                if(currentResultObj) {
+                    // Чистим объект от UI классов для чистого JSON
+                    const apiPayload = {
+                        title: currentResultObj.title,
+                        type: currentResultObj.tags.includes('Bug') ? 'Bug' : 'Task',
+                        priority: currentResultObj.priority,
+                        deadline: currentResultObj.deadlineText,
+                        description: currentResultObj.originalText,
+                        metadata: {
+                            deadline_reason: currentResultObj.deadlineReason,
+                            risk_factor: currentResultObj.priorityReason,
+                            labels: currentResultObj.tags
+                        }
+                    };
+                    document.getElementById('jsonOutput').textContent = JSON.stringify(apiPayload, null, 2);
+                }
+            }
+        }
+
+        // --- ПАРСЕР ДАТ (Устойчивость) ---
+        function extractFuzzyDate(text) {
+            const lower = text.toLowerCase();
+            const today = new Date();
+            const formatD = (d) => d.toLocaleDateString('ru-RU');
+            
+            const months = {'янв':0, 'фев':1, 'мар':2, 'апр':3, 'мая':4, 'ма':4, 'июн':5, 'июл':6, 'авг':7, 'сен':8, 'окт':9, 'ноя':10, 'дек':11};
+            const exactDateMatch = lower.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/);
+            if (exactDateMatch) {
+                let d = new Date();
+                d.setDate(parseInt(exactDateMatch[1]));
+                d.setMonth(months[exactDateMatch[2].substring(0, 3)]);
+                if (d < new Date() && d.getMonth() < today.getMonth()) d.setFullYear(d.getFullYear() + 1);
+                return { date: formatD(d), reason: `Распознана точная дата: '${exactDateMatch[0]}'` };
+            }
+
+            const monthMatch = lower.match(/(через месяц|в следующем месяце)/);
+            if (monthMatch) {
+                let d = new Date(); d.setMonth(d.getMonth() + 1);
+                return { date: "~ " + formatD(d), reason: `Относительный период: '${monthMatch[0]}'` };
+            }
+
+            const dowMap = {'понедельник': 1, 'вторник': 2, 'сред': 3, 'четверг': 4, 'пятниц': 5, 'суббот': 6, 'воскресень': 0};
+            const dowRegex = /(в|к|до)\s+(следующ\S+\s+)?(понедельник|вторник|сред[уае]|четверг|пятниц[уае]|суббот[уае]|воскресень[ея])/;
+            const dowMatch = lower.match(dowRegex);
+            if (dowMatch) {
+                const isNext = !!dowMatch[2];
+                let targetDow = -1;
+                for (let key in dowMap) if (dowMatch[3].includes(key)) { targetDow = dowMap[key]; break; }
+                if (targetDow !== -1) {
+                    let d = new Date();
+                    let daysToAdd = targetDow - d.getDay();
+                    if (daysToAdd <= 0) daysToAdd += 7;
+                    if (isNext) daysToAdd += 7;
+                    d.setDate(d.getDate() + daysToAdd);
+                    return { date: formatD(d), reason: `Вычислено из: '${dowMatch[0]}'` };
+                }
+            }
+
+            if (/(сегодня|срочно|асап|asap)/.test(lower)) return { date: formatD(today) + " (Сегодня)", reason: "Маркер срочности: 'сегодня/срочно'" };
+            
+            const nextWeekMatch = lower.match(/(в следующем спринте|на следующей неделе|через неделю)/);
+            if (nextWeekMatch) {
+                let d = new Date(); d.setDate(d.getDate() + 7);
+                return { date: "~ " + formatD(d), reason: `Вычислено из: '${nextWeekMatch[0]}'` };
+            }
+            if (lower.includes("до релиза")) {
+                let d = new Date();
+                let daysToAdd = 3 - d.getDay(); // Среда
+                if (daysToAdd <= 0) daysToAdd += 7;
+                d.setDate(d.getDate() + daysToAdd);
+                return { date: formatD(d), reason: "Правило: релизы по средам" };
+            }
+
+            return { date: "Не определен", reason: "Требует уточнения у постановщика" };
+        }
+
+        // --- УЛУЧШЕННАЯ ЛОГИКА ПРИОРИТИЗАЦИИ (Словари и правила) ---
+        const PRIORITY_RULES = {
+            antiPatterns: {
+                regex: /(не срочно|не ошибка|всё ок|отменяется|не горит)/,
+            },
+            critical: {
+                regex: /(срочно\b|всё сломалось|упал(о|и)|критичн|блокер|ошибка\b|не уходит)/,
+                config: {
+                    priority: "Critical",
+                    priorityClass: "bg-rose-100 text-rose-800",
+                    borderColor: "border-rose-500",
+                    priorityReason: "Обнаружены маркеры инцидента или блокера",
+                    tags: ['Bug', 'Blocker', 'Incident']
+                }
+            },
+            high: {
+                regex: /(сорвется|жалоб|юрист|оферт|иначе|пилот|инвестор|штраф)/,
+                config: {
+                    priority: "High",
+                    priorityClass: "bg-amber-100 text-amber-800",
+                    borderColor: "border-amber-500",
+                    priorityReason: "Обнаружены маркеры бизнес-риска",
+                    tags: ['Risk', 'Compliance']
+                }
+            }
+        };
+
+        function determinePriorityContext(text) {
+            const lowerText = text.toLowerCase();
+            
+            // Базовая конфигурация (Medium)
+            let result = {
+                priority: "Medium",
+                priorityClass: "bg-blue-100 text-blue-800",
+                borderColor: "border-blue-500",
+                priorityReason: "Плановая задача без критичных рисков",
+                tags: ['Task']
+            };
+
+            // Проверка на анти-паттерны (защита от ложных срабатываний)
+            if (PRIORITY_RULES.antiPatterns.regex.test(lowerText)) {
+                result.priorityReason = "Пониженный приоритет (найден маркер отсутствия срочности)";
+                return result; 
+            }
+
+            // Проверка словарей по убыванию приоритета
+            if (PRIORITY_RULES.critical.regex.test(lowerText)) {
+                return PRIORITY_RULES.critical.config;
+            } 
+            
+            if (PRIORITY_RULES.high.regex.test(lowerText)) {
+                return PRIORITY_RULES.high.config;
+            }
+
+            return result;
+        }
+
+
+        // --- ГЛАВНЫЙ АНАЛИЗАТОР ---
+        function analyzeMessage() {
+            const text = document.getElementById('rawMessage').value.trim();
+            if (!text) return;
+
+            const dateData = extractFuzzyDate(text);
+            const priorityData = determinePriorityContext(text); // Вызываем новую логику
+            
+            currentResultObj = {
+                originalText: text,
+                title: text.split(/[.?!]/)[0].substring(0, 70) + (text.split(/[.?!]/)[0].length > 70 ? "..." : ""),
+                deadlineText: dateData.date,
+                deadlineReason: dateData.reason,
+                ...priorityData // Разворачиваем настройки приоритета в объект
+            };
+
+            renderUI(currentResultObj);
+        }
+
+        function renderUI(data) {
+            document.getElementById('initialState').style.display = 'none';
+            document.getElementById('resultArea').style.display = 'flex';
+            
+            // Render Card
+            const card = document.getElementById('viewCard');
+            card.className = `bg-white rounded-lg shadow-sm border-l-4 slide-in overflow-hidden flex-grow flex flex-col ${data.borderColor}`;
+            
+            document.getElementById('ticketTitle').innerText = data.title;
+            
+            const badge = document.getElementById('priorityBadge');
+            badge.innerText = data.priority;
+            badge.className = `px-3 py-1 rounded font-bold text-xs uppercase tracking-wide shrink-0 ml-4 shadow-sm ${data.priorityClass}`;
+            
+            document.getElementById('ticketDeadline').innerText = data.deadlineText;
+            document.getElementById('deadlineReason').innerText = data.deadlineReason;
+            document.getElementById('priorityReason').innerText = data.priorityReason;
+            
+            // Подсветка триггеров (оставлена базовая подсветка для дат)
+            let highlightedText = data.originalText;
+            const keywords = ['15 мая', 'до конца недели', 'к следующей пятнице', 'через месяц', 'к пятнице', 'в среду', 'сегодня', 'завтра', 'до релиза'];
+            keywords.forEach(kw => {
+                const regex = new RegExp(kw, 'gi');
+                highlightedText = highlightedText.replace(regex, `<span class="bg-yellow-200/80 font-semibold px-1 rounded-sm border-b border-yellow-400">$&</span>`);
+            });
+            document.getElementById('ticketContext').innerHTML = highlightedText;
+
+            const tagsContainer = document.getElementById('ticketTags');
+            tagsContainer.innerHTML = '';
+            data.tags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = "bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider";
+                span.innerText = tag;
+                tagsContainer.appendChild(span);
+            });
+
+            // Обновляем JSON view если он открыт
+            if(document.getElementById('viewJson').style.display === 'block') {
+                switchView('json');
+            }
+        }
+    </script>
+</body>
+</html>
